@@ -20,7 +20,7 @@ The workload is a *friends-of-friends* suggestion query ("people you may know", 
 ```bash
 npm install
 npm run build      # strict TypeScript → dist/
-npm test           # 29 tests, about 15 s
+npm test           # 35 tests, about 30 s
 ```
 
 ## Commands

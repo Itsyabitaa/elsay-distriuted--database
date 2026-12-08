@@ -6,7 +6,7 @@ Target length: **under 10 minutes**. Rehearse twice, then record. Screen recordi
 
 ```bash
 npm install && npm run build
-npm test                      # must show 29/29 passed
+npm test                      # must show 35/35 passed
 npm run monitor               # leave running; open http://127.0.0.1:7100
 ```
 

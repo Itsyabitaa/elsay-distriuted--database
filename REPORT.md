@@ -141,7 +141,7 @@ The monitor pings every site every 2 s. A site that is stopped, or stops answeri
 | Ch. 5 | five strategies, cost model, per-fragment choice, two objectives, Bloom FPR by cost | F-18 – F-22 |
 | Engine | site servers, three-phase coordinator, batching, metered network, WAN time model | F-23 – F-26 |
 | Tools | console demo, monitor dashboard (5 tabs, light/dark, offline), failure simulation | F-28 – F-36 |
-| Quality | 29 automated tests, every strategy checked against the reference, multi-process mode | NF-01 – NF-11 |
+| Quality | 35 automated tests, every strategy checked against the reference, multi-process mode | NF-01 – NF-11 |
 
 ## 5. Results
 
@@ -216,7 +216,7 @@ Ship-whole grows linearly with the data: 5× the users means 5× the bytes. The 
 
 ## 6. Testing
 
-`npm test` runs 29 tests in about 15 s. They cover:
+`npm test` runs 35 tests in about 30 s. They cover:
 
 - the id encoding and generator properties (determinism, size, locality, both-ways edges)
 - the minterm count, correctness rules and dangling edges
@@ -228,6 +228,9 @@ Ship-whole grows linearly with the data: 5× the users means 5× the bytes. The 
 - one message per fragment per phase, estimates within 2× of measured, and the time objective
 - failover: stop S1, outage of S3, a site dying without notice
 - four-process mode
+- robustness: a sweep of 60 random users (including users with no friends and the highest-degree user) across every strategy, 40 parallel queries, malformed and hostile requests, and a site crashing while queries are in flight (every query must either return the exact answer or refuse; never a partial one)
+
+Beyond the automated suite, a one-off stress run checked 5,130 queries on three datasets (2k, 5k and 20k users) against the reference, with no mismatch. It also covered the monitor API's input validation and drove the dashboard in a headless browser (all buttons, both themes, zero JavaScript errors).
 
 ## 7. Conclusion
 

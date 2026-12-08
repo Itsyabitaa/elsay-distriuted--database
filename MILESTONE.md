@@ -5,7 +5,7 @@ The sprint plan has 50 stories (152 points). Every story the code and documents 
 | Check | Result |
 |---|---|
 | `npm run build` | passes (strict TypeScript) |
-| `npm test` | 29/29 pass, about 15 s |
+| `npm test` | 35/35 pass, about 30 s |
 | Fresh copy: `npm install && npm test` (Windows) | passes |
 | Demo and `--spawn` from the fresh copy | pass |
 | `npm run experiments` | all 4 experiments run; every answer matches the reference |
