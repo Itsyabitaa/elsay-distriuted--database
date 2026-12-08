@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Distributed Social Graph DB — Presentation</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --bg:#ffffff; --ink:#191919; --muted:#666666; --line:#e1e1de; --accent:#257de0; --accent2:#f47230; --soft:#f3f5f8; --good:#0aac23; --bad:#dc3c3d;
+          --mono: ui-monospace, SFMono-Regular, Consolas, monospace; --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #2a2a2a; font-family: var(--sans); color: var(--ink); }
+  .slide { display: none; position: absolute; inset: 0; margin: auto; width: min(100vw, 177.78vh); height: min(56.25vw, 100vh); background: var(--bg); padding: 4.2% 5.5%; overflow: hidden; font-size: min(1.55vw, 2.75vh); }
+  .slide.active { display: flex; flex-direction: column; }
+  h1 { font-size: 2.6em; margin: 0 0 .3em; line-height: 1.1; }
+  h2 { font-size: 1.9em; margin: 0 0 .6em; }
+  h2 small { font-size: .5em; color: var(--muted); font-weight: 500; display: block; margin-top: .25em; }
+  p, li { line-height: 1.45; }
+  ul { padding-left: 1.2em; margin: .3em 0; }
+  li { margin: .25em 0; }
+  .muted { color: var(--muted); }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 4%; flex: 1; align-items: start; }
+  .box { background: var(--soft); border-radius: .6em; padding: .8em 1em; }
+  pre, code { font-family: var(--mono); }
+  pre { background: var(--soft); border-radius: .6em; padding: .8em 1em; font-size: .72em; line-height: 1.45; margin: 0; white-space: pre; overflow: hidden; }
+  table { border-collapse: collapse; width: 100%; font-size: .82em; font-variant-numeric: tabular-nums; }
+  th, td { padding: .32em .6em; border-bottom: 1px solid var(--line); text-align: left; }
+  th { color: var(--muted); font-weight: 600; }
+  td.n, th.n { text-align: right; }
+  tr.hl td { font-weight: 700; background: #eaf2fc; }
+  .big { font-size: 3.2em; font-weight: 750; color: var(--accent); line-height: 1; }
+  .stat { display: flex; flex-direction: column; gap: .2em; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4%; margin: 1em 0; }
+  .footer { position: absolute; bottom: 2.2%; left: 5.5%; right: 5.5%; display: flex; justify-content: space-between; font-size: .7em; color: var(--muted); }
+  .tag { display: inline-block; font-size: .7em; padding: .15em .6em; border-radius: 1em; background: var(--soft); color: var(--muted); margin-right: .4em; }
+  .ok { color: var(--good); font-weight: 700; }
+  .bad { color: var(--bad); font-weight: 700; }
+  img { max-width: 100%; max-height: 100%; }
+  .hint { position: fixed; top: 8px; right: 12px; color: #aaa; font: 12px var(--sans); transition: opacity 1s; }
+  .arch { display: flex; flex-direction: column; align-items: stretch; gap: .5em; font-size: .9em; }
+  .arch .node { border: 2px solid var(--accent); border-radius: .6em; padding: .55em .9em; text-align: center; background: #fff; }
+  .arch .wide { background: var(--soft); }
+  .arch .sites { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1em; }
+  .arch .wire { text-align: center; color: var(--muted); font-size: .85em; position: relative; padding: .3em 0; }
+  .arch .wire::before { content: "⇅"; margin-right: .5em; color: var(--accent); }
+  @media print { html, body { background: #fff; } .slide { display: flex !important; position: relative; page-break-after: always; width: 100vw; height: 56.25vw; } .hint { display: none; } }
+</style>
+</head>
+<body>
+
+<section class="slide">
+  <div style="margin-top:auto">
+    <span class="tag">Distributed Database Systems</span><span class="tag">Ch. 3 · 4 · 5</span>
+    <h1>Distributed Social Graph DB</h1>
+    <p class="muted" style="font-size:1.3em;margin:0">Friend suggestions over four WAN sites — fragmentation, localization and query optimization, end to end</p>
+  </div>
+  <p style="margin-top:auto" class="muted">Dev 1 · Dev 2 · Dev 3 · Dev 4 <span style="opacity:.6">(names)</span></p>
+</section>
+
+<section class="slide">
+  <h2>The problem</h2>
+  <div class="cols">
+    <div>
+      <ul>
+        <li>Users on <b>5 continents</b>, only <b>4 data centers</b>, WAN links of 40–170 ms</li>
+        <li>Hot query: <b>"people you may know"</b> — friends of my friends, ranked by mutual friends</li>
+        <li>Centrally: a self-join of FRIENDSHIP. Distributed: naive plans ship whole relations across the WAN</li>
+      </ul>
+      <h3>Goals</h3>
+      <ol>
+        <li>Exactly the centralized answer</li>
+        <li>Minimal WAN bytes / response time</li>
+        <li>Keep answering when a site fails</li>
+      </ol>
+    </div>
+    <div class="box">
+      <b>Data (seeded, synthetic)</b>
+      <table>
+        <tr><td>Users</td><td class="n">20,000</td></tr>
+        <tr><td>FRIENDSHIP rows (both directions)</td><td class="n">273,000</td></tr>
+        <tr><td>Degree median / max</td><td class="n">7 / 220</td></tr>
+        <tr><td>In-region friendships</td><td class="n">82%</td></tr>
+        <tr><td>Clustering (communities)</td><td class="n">0.14</td></tr>
+      </table>
+      <p class="muted" style="font-size:.8em">User id encodes the region: 4000720 → region code 4 = Africa</p>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <h2>Architecture</h2>
+  <div class="arch">
+    <div class="node wide">Coordinator <span class="muted">(at the seed user's home site)</span><br><b>localizer → optimizer</b> <span class="muted">(cost model + catalog statistics)</span> <b>→ executor</b></div>
+    <div class="wire">HTTP/JSON · every message metered (bytes) and timed: 2 × latency + bytes / 100 Mbit/s</div>
+    <div class="sites">
+      <div class="node"><b>S1</b> Johannesburg<br><span class="muted">AF</span></div>
+      <div class="node"><b>S2</b> Frankfurt<br><span class="muted">EU + AF replica</span></div>
+      <div class="node"><b>S3</b> Virginia<br><span class="muted">NA + SA</span></div>
+      <div class="node"><b>S4</b> Singapore<br><span class="muted">AS</span></div>
+    </div>
+    <div class="wire">health checks every 2 s · stop / start · live events</div>
+    <div class="node wide">Monitor server + dashboard</div>
+  </div>
+  <ul style="margin-top:1em">
+    <li>Sites are real HTTP servers — in one process, or <b>4 OS processes</b> with <code>--spawn</code> (same results)</li>
+    <li>TypeScript (strict), Node.js, no runtime dependencies; dashboard is one offline HTML file</li>
+  </ul>
+</section>
+
+<section class="slide">
+  <h2>Ch. 3 — Fragmentation<small>Minterms → primary → derived → correctness</small></h2>
+  <div class="cols">
+    <div>
+      <ul>
+        <li>5 simple predicates <code>region = r</code> → <b>32</b> minterms</li>
+        <li><b>27 contradictory</b>: 26 with ≥ 2 positive literals (single-valued), 1 with none (closed domain) → <b>5 kept</b></li>
+        <li><code>USERS_r = σ[region = r](USERS)</code></li>
+        <li><code>FRIENDSHIP_r = FRIENDSHIP ⋉[src = id] USERS_r</code><br><span class="muted">a user's whole friend list lives on one site</span></li>
+      </ul>
+    </div>
+    <div class="box">
+      <b>Correctness rules</b>
+      <table>
+        <tr><th>Relation</th><th>Complete</th><th>Disjoint</th><th>Reconstructs</th></tr>
+        <tr><td>USERS</td><td class="ok">✓</td><td class="ok">✓</td><td class="ok">✓</td></tr>
+        <tr><td>FRIENDSHIP</td><td class="ok">✓</td><td class="ok">✓</td><td class="ok">✓</td></tr>
+      </table>
+      <p class="muted" style="font-size:.8em">20,000 / 20,000 users and 273,000 / 273,000 edges; a dangling edge is rejected</p>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <h2>Ch. 3 — Allocation &amp; replication<small>Workload derived from the data; all-beneficial-sites</small></h2>
+  <div class="cols">
+    <div>
+      <p>cost(r, s) = Σ<sub>o</sub> (reads<sub>o</sub> + updates<sub>o</sub>) × latency(o, s)</p>
+      <table>
+        <tr><th>Unit</th><th class="n">S1</th><th class="n">S2</th><th class="n">S3</th><th class="n">S4</th></tr>
+        <tr><td>NA</td><td class="n">16.6 M</td><td class="n">6.1 M</td><td class="n"><b>2.3 M</b></td><td class="n">14.6 M</td></tr>
+        <tr><td>SA</td><td class="n">11.7 M</td><td class="n">6.7 M</td><td class="n"><b>4.1 M</b></td><td class="n">11.0 M</td></tr>
+        <tr><td>EU</td><td class="n">12.2 M</td><td class="n"><b>2.6 M</b></td><td class="n">7.0 M</td><td class="n">13.5 M</td></tr>
+        <tr><td>AF</td><td class="n"><b>2.1 M</b></td><td class="n">6.7 M</td><td class="n">10.1 M</td><td class="n">11.9 M</td></tr>
+        <tr><td>AS</td><td class="n">23.0 M</td><td class="n">14.5 M</td><td class="n">17.6 M</td><td class="n"><b>3.1 M</b></td></tr>
+      </table>
+    </div>
+    <div>
+      <div class="box">
+        <b>Replicate while</b> read benefit &gt; update-propagation cost
+        <p style="margin:.6em 0 0">Default (4 updates/user): <b>only AF → S2 Frankfurt</b><br>benefit 1.11 M &gt; cost 0.90 M</p>
+        <p class="muted" style="font-size:.85em">70% of Africa's cross-region friends are European; Frankfurt is 75 ms closer for them</p>
+      </div>
+      <table style="margin-top:.8em">
+        <tr><th>Updates / user</th><th class="n">1</th><th class="n">2</th><th class="n">4</th><th class="n">8</th></tr>
+        <tr><td>Replicas</td><td class="n">5</td><td class="n">2</td><td class="n"><b>1</b></td><td class="n">0</td></tr>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <h2>Ch. 4 — Data localization<small>Localization program · static reduction · run-time reduction</small></h2>
+  <div class="cols">
+    <pre>top-10[mutual desc, id asc]
+  ⋈[f2.dst = u.id]
+    γ[f1.src, f2.dst; count(*)]
+      ⋈[f1.dst = f2.src]
+        σ[f1.src = 4000720]
+          FRIENDSHIP_AF f1 @S1
+        ∪
+          σ[f2.src ∈ {1 ids}]  FRIENDSHIP_NA f2 @S3
+          σ[f2.src ∈ {1 ids}]  FRIENDSHIP_SA f2 @S3
+          σ[f2.src ∈ {7 ids}]  FRIENDSHIP_EU f2 @S2
+          σ[f2.src ∈ {21 ids}] FRIENDSHIP_AF f2 @S1
+          σ[f2.src ∈ {3 ids}]  FRIENDSHIP_AS f2 @S4
+    σ[u.id ∈ {10 ids}]  USERS_AF u @S1</pre>
+    <div>
+      <ul>
+        <li><b>Phase 1 (static):</b> σ pushed into ∪; 4 of 5 fragments eliminated —<br><span class="muted" style="font-size:.85em">"src = 4000720 ⇒ regionOf(src) = 'AF', contradicts regionOf(src) = 'NA'"</span></li>
+        <li><b>Phase 2 (run-time):</b> each friend id goes only to its own fragment; empty fragments skipped</li>
+        <li><b>Catalog:</b> definitions, copies, per-fragment statistics, site status; nearest live copy, local wins</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <h2>Ch. 5 — Five join strategies<small>Three phases, one message per fragment per phase — even for a batch of N users</small></h2>
+  <table>
+    <tr><th>Strategy</th><th>Request</th><th>Response</th></tr>
+    <tr><td>ship-whole</td><td>fragment name</td><td>whole fragment</td></tr>
+    <tr><td>broadcast semijoin</td><td>all friend ids → every fragment</td><td>(src, dst)</td></tr>
+    <tr><td>localized semijoin</td><td>only the ids living there</td><td>(src, dst)</td></tr>
+    <tr><td>Bloom semijoin</td><td>Bloom filter (FPR chosen by cost)</td><td>(src, dst) + false matches</td></tr>
+    <tr><td>aggregation push-down</td><td>(seed, friend) pairs</td><td>(seed, suggestion, count)</td></tr>
+  </table>
+  <div class="box" style="margin-top:1em">
+    <b>Cost model</b> from site statistics: rows for <i>n</i> ids = <i>n</i> × Σdeg² / Σdeg <span class="muted">(friendship paradox)</span>;
+    Bloom = filter + FPR × others × deg; push-down = paths ÷ sampled duplicate factor.
+    <b>Optimizer picks per fragment</b>, objective = WAN bytes or response time.
+  </div>
+</section>
+
+<section class="slide">
+  <h2>Result 1 — Strategy comparison<small>Batch of 60 users · every answer matches the centralized reference</small></h2>
+  <div class="cols">
+    <table>
+      <tr><th>Strategy</th><th class="n">Measured</th><th class="n">Estimated</th></tr>
+      <tr><td>ship-whole</td><td class="n">4.16 MB</td><td class="n">4.16 MB</td></tr>
+      <tr><td>broadcast</td><td class="n">532.1 KB</td><td class="n">608.6 KB</td></tr>
+      <tr><td>semijoin</td><td class="n">509.2 KB</td><td class="n">585.8 KB</td></tr>
+      <tr><td>bloom</td><td class="n">506.5 KB</td><td class="n">584.2 KB</td></tr>
+      <tr><td>expand</td><td class="n">533.1 KB</td><td class="n">590.6 KB</td></tr>
+      <tr class="hl"><td>optimizer</td><td class="n">494.2 KB</td><td class="n">577.5 KB</td></tr>
+    </table>
+    <div>
+      <div class="stats" style="grid-template-columns:1fr 1fr">
+        <div class="stat"><span class="big">8×</span><span class="muted">less than ship-whole (batch)</span></div>
+        <div class="stat"><span class="big">400×</span><span class="muted">less for a single user</span></div>
+      </div>
+      <ul>
+        <li>Optimizer mixes plans: expand for NA/SA/AF, Bloom for EU/AS</li>
+        <li>Single user: optimizer 3% <i>behind</i> plain semijoin — a noisy estimate on 7 friends</li>
+        <li>Big win = any semijoin over shipping; choice among them = a few %</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <h2>Results 2 &amp; 4 — Localization and scale</h2>
+  <div class="cols">
+    <div>
+      <table>
+        <tr><th>Query</th><th class="n">Fragments</th><th class="n">Join WAN saved</th></tr>
+        <tr><td>Friends in 1 region</td><td class="n">5 → 1</td><td class="n">100%</td></tr>
+        <tr><td>Friends in 5 regions</td><td class="n">5 → 5</td><td class="n">7.3%</td></tr>
+        <tr><td>Batch of 60</td><td class="n">5 → 5</td><td class="n">4.3%</td></tr>
+      </table>
+      <p class="muted" style="font-size:.85em">Ids sent always shrink ~5×; responses dominate when friends span every region.</p>
+      <p><b>Scale:</b> 5× users → ship-whole 5× bytes, optimizer only 1.4× — the gap grows from 8× to 28×.</p>
+    </div>
+    <img src="results/scale.svg" alt="Join WAN traffic versus number of users: ship-whole grows from 2.07 MB to 10.23 MB, optimizer from 264 KB to 364 KB">
+  </div>
+</section>
+
+<section class="slide">
+  <h2>Failure handling &amp; testing</h2>
+  <div class="cols">
+    <div>
+      <ul>
+        <li>Monitor pings every site every 2 s; failed calls mark a site down and retry the next copy</li>
+        <li><b>Stop S1</b> → African user served by S2's replica, <span class="ok">same answer</span>, no message to S1</li>
+        <li><b>Stop S3</b> → NA query fails cleanly: <span class="bad">"fragment NA is unavailable"</span> — never a partial answer</li>
+        <li>A site dying <i>without notice</i> is detected mid-query</li>
+      </ul>
+    </div>
+    <div class="box">
+      <b>29 automated tests · ~15 s</b>
+      <ul style="font-size:.9em">
+        <li>id encoding, generator determinism &amp; shape</li>
+        <li>32 → 5 minterms, correctness, dangling edges</li>
+        <li>placement, AF@S2, update sensitivity</li>
+        <li>Bloom: no false negatives, FPR ≤ 2× target</li>
+        <li><b>every strategy = reference</b> (1 and 40 users)</li>
+        <li>estimates within 2×; one message per fragment</li>
+        <li>failover scenarios; 4-process mode</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <h2>Live demo plan</h2>
+  <ol style="font-size:1.1em">
+    <li><b>Sites</b> — topology, latencies, who holds what</li>
+    <li><b>Fragmentation &amp; allocation</b> — minterms, cost matrix, why AF is replicated</li>
+    <li><b>Query console</b> — user 4000720: eliminated fragments, cost table, reduced tree, phases</li>
+    <li><b>Strategy comparison</b> — 40 users, log-scale chart, all answers ✓</li>
+    <li><b>Stop S1</b> → query fails over to Frankfurt · <b>Stop S3</b> → "fragment NA is unavailable"</li>
+    <li><b>Activity</b> — query history and live message feed</li>
+  </ol>
+  <p class="muted"><code>npm run monitor</code> → http://127.0.0.1:7100</p>
+</section>
+
+<section class="slide">
+  <h2>Conclusion</h2>
+  <ul style="font-size:1.1em">
+    <li>Full textbook pipeline: minterms → derived fragmentation → cost allocation → localization → per-fragment optimization</li>
+    <li>Allocation replicates exactly the one unit whose remote readers justify it</li>
+    <li><b>Semijoin-style plans beat shipping by 8–400×</b>; among them, estimation accuracy matters as much as the model</li>
+    <li>Optimizer best in 3 of 5 comparisons, at most 3.3% behind otherwise</li>
+  </ul>
+  <div class="box" style="margin-top:1em">
+    <b>Future work:</b> execute updates with a replica-consistency protocol · refresh statistics online · per-user degree hints for single-user estimates · real multi-machine deployment
+  </div>
+  <p style="margin-top:auto;font-size:1.4em"><b>Questions?</b></p>
+</section>
+
+<div class="hint">← → to navigate · F for full screen</div>
+<script>
+  const slides = [...document.querySelectorAll(".slide")];
+  slides.forEach((s, i) => {
+    const f = document.createElement("div");
+    f.className = "footer";
+    f.innerHTML = `<span>Distributed Social Graph DB</span><span>${i + 1} / ${slides.length}</span>`;
+    s.appendChild(f);
+  });
+  let i = Math.max(0, Math.min(slides.length - 1, (parseInt(location.hash.slice(1), 10) || 1) - 1));
+  const show = () => { slides.forEach((s, k) => s.classList.toggle("active", k === i)); history.replaceState(null, "", "#" + (i + 1)); };
+  document.addEventListener("keydown", (e) => {
+    if (["ArrowRight", "PageDown", " "].includes(e.key)) i = Math.min(slides.length - 1, i + 1);
+    else if (["ArrowLeft", "PageUp"].includes(e.key)) i = Math.max(0, i - 1);
+    else if (e.key === "Home") i = 0;
+    else if (e.key === "End") i = slides.length - 1;
+    else if (e.key === "f" || e.key === "F") { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); return; }
+    else return;
+    e.preventDefault(); show();
+  });
+  document.addEventListener("click", (e) => { if (e.target.tagName !== "A") { i = Math.min(slides.length - 1, i + 1); show(); } });
+  show();
+  setTimeout(() => (document.querySelector(".hint").style.opacity = 0), 4000);
+</script>
+</body>
+</html>

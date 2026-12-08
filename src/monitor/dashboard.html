@@ -1,0 +1,483 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Distributed Social Graph DB — Monitor</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #f6f6f4;
+    --surface-1: #ffffff;
+    --surface-2: #f0f0ee;
+    --border: #e1e1de;
+    --text-primary: #191919;
+    --text-secondary: #666666;
+    --grid: #e7e7e7;
+    --axis: #c2c2c2;
+    --accent: #257de0;
+    --series-1: #257de0;   /* measured */
+    --series-2: #f47230;   /* estimated */
+    --good: #0aac23;
+    --critical: #dc3c3d;
+    --warning: #fbb315;
+    --mono: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) {
+      color-scheme: dark;
+      --bg: #111111; --surface-1: #191919; --surface-2: #222222; --border: #333333;
+      --text-primary: #efefef; --text-secondary: #9c9c9c; --grid: #303030; --axis: #474747;
+      --accent: #338ced; --series-1: #338ced; --series-2: #e76624;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #111111; --surface-1: #191919; --surface-2: #222222; --border: #333333;
+    --text-primary: #efefef; --text-secondary: #9c9c9c; --grid: #303030; --axis: #474747;
+    --accent: #338ced; --series-1: #338ced; --series-2: #e76624;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 var(--sans); background: var(--bg); color: var(--text-primary); }
+  header { background: var(--surface-1); border-bottom: 1px solid var(--border); padding: 12px 20px; display: flex; flex-wrap: wrap; align-items: center; gap: 18px; }
+  header h1 { font-size: 16px; margin: 0 12px 0 0; font-weight: 650; }
+  .figure { display: flex; flex-direction: column; min-width: 92px; }
+  .figure b { font-size: 18px; font-variant-numeric: tabular-nums; }
+  .figure span { color: var(--text-secondary); font-size: 12px; }
+  .spacer { flex: 1; }
+  button, select, input { font: inherit; color: var(--text-primary); background: var(--surface-1); border: 1px solid var(--border); border-radius: 6px; padding: 5px 10px; }
+  button { cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button:disabled { opacity: .55; cursor: progress; }
+  nav { display: flex; gap: 2px; padding: 0 20px; background: var(--surface-1); border-bottom: 1px solid var(--border); }
+  nav button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; padding: 10px 14px; background: none; color: var(--text-secondary); }
+  nav button[aria-selected="true"] { color: var(--text-primary); border-bottom-color: var(--accent); font-weight: 600; }
+  main { padding: 18px 20px 40px; max-width: 1400px; margin: 0 auto; }
+  section[role="tabpanel"][hidden] { display: none; }
+  .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; margin-bottom: 16px; }
+  .card h2 { font-size: 14px; margin: 0 0 10px; font-weight: 650; }
+  .card h3 { font-size: 13px; margin: 14px 0 6px; color: var(--text-secondary); font-weight: 600; }
+  .muted { color: var(--text-secondary); }
+  .grid { display: grid; gap: 16px; }
+  .cols-4 { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
+  .cols-2 { grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); }
+  table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { color: var(--text-secondary); font-weight: 600; font-size: 12px; }
+  td.num, th.num { text-align: right; }
+  tr.chosen td { font-weight: 650; }
+  td.hl { background: color-mix(in srgb, var(--accent) 16%, transparent); font-weight: 650; }
+  pre { font: 12px/1.45 var(--mono); background: var(--surface-2); padding: 10px; border-radius: 8px; overflow: auto; margin: 0; }
+  code { font-family: var(--mono); font-size: 12px; }
+  .status { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+  .status .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  .up .dot { background: var(--good); }
+  .down .dot { background: var(--critical); }
+  .site-card .row { display: flex; justify-content: space-between; padding: 2px 0; }
+  .site-card .row span:first-child { color: var(--text-secondary); }
+  .pill { display: inline-block; padding: 1px 7px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); font-size: 12px; margin: 2px 4px 2px 0; }
+  .pill.replica { border-style: dashed; }
+  form.query { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+  form.query label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--text-secondary); }
+  form.query input { width: 120px; }
+  .error { color: var(--critical); font-weight: 600; }
+  .ok { color: var(--good); font-weight: 600; }
+  .toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
+  .legend { display: flex; gap: 16px; font-size: 12px; color: var(--text-secondary); }
+  .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -2px; margin-right: 5px; }
+  #tooltip { position: fixed; pointer-events: none; background: var(--surface-1); color: var(--text-primary); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 12px; box-shadow: 0 4px 16px rgba(0,0,0,.18); display: none; z-index: 10; max-width: 280px; }
+  svg text { fill: var(--text-primary); font-family: var(--sans); }
+  svg .secondary { fill: var(--text-secondary); }
+  .scroll { max-height: 420px; overflow: auto; }
+  .feed td, .feed th { font-family: var(--mono); font-size: 12px; }
+  .fail-note { border-left: 3px solid var(--warning); padding: 6px 10px; background: var(--surface-2); margin: 8px 0; border-radius: 4px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Distributed Social Graph DB</h1>
+  <div class="figure"><b id="h-sites">–</b><span>sites online</span></div>
+  <div class="figure"><b id="h-users">–</b><span>users</span></div>
+  <div class="figure"><b id="h-friends">–</b><span>friendships</span></div>
+  <div class="figure"><b id="h-queries">–</b><span>queries</span></div>
+  <div class="figure"><b id="h-wan">–</b><span>WAN traffic (queries)</span></div>
+  <div class="spacer"></div>
+  <span id="conn" class="muted">connecting…</span>
+  <button id="theme" title="Toggle light/dark theme">Theme</button>
+</header>
+<nav role="tablist">
+  <button role="tab" aria-selected="true" data-tab="sites">Sites</button>
+  <button role="tab" aria-selected="false" data-tab="design">Fragmentation &amp; allocation</button>
+  <button role="tab" aria-selected="false" data-tab="query">Query console</button>
+  <button role="tab" aria-selected="false" data-tab="compare">Strategy comparison</button>
+  <button role="tab" aria-selected="false" data-tab="activity">Activity</button>
+</nav>
+<main>
+  <!-- ===================== Sites ===================== -->
+  <section role="tabpanel" id="tab-sites">
+    <div class="card">
+      <h2>Topology</h2>
+      <p class="muted" style="margin-top:0">One-way WAN latency on each link (ms). Solid border = primary copy, dashed = replica. South America has no site; its users connect to S3 Virginia.</p>
+      <svg id="map" viewBox="0 0 900 380" width="100%" role="img" aria-label="Site topology map"></svg>
+    </div>
+    <div class="grid cols-4" id="site-cards"></div>
+  </section>
+
+  <!-- ===================== Fragmentation & allocation ===================== -->
+  <section role="tabpanel" id="tab-design" hidden>
+    <div class="grid cols-2">
+      <div class="card"><h2>Minterm predicates</h2><div id="minterms"></div></div>
+      <div class="card"><h2>Correctness rules</h2><div id="correctness"></div></div>
+    </div>
+    <div class="card"><h2>Fragments and statistics</h2><div id="fragments"></div></div>
+    <div class="card"><h2>Allocation — placement cost (Σ (reads + updates) × latency)</h2><div id="costs"></div></div>
+    <div class="card"><h2>Replication decisions (all-beneficial-sites)</h2><div id="replication"></div></div>
+  </section>
+
+  <!-- ===================== Query console ===================== -->
+  <section role="tabpanel" id="tab-query" hidden>
+    <div class="card">
+      <h2>Friends-of-friends query</h2>
+      <form class="query" id="qform">
+        <label>User id<input name="user" id="q-user" placeholder="e.g. 4000720"></label>
+        <label>…or random user from region<select name="region"><option value="any">any</option></select></label>
+        <label>Batch size<input name="batch" type="number" min="1" max="500" value="1"></label>
+        <label>Strategy<select name="strategy"></select></label>
+        <label>Objective<select name="objective"><option value="bytes">total WAN bytes</option><option value="time">response time</option></select></label>
+        <label>Top-k<input name="k" type="number" min="1" max="100" value="10"></label>
+        <button class="primary" type="submit" id="q-run">Run query</button>
+        <button type="button" id="q-compare">Compare all strategies</button>
+      </form>
+      <p class="muted" style="margin-bottom:0">Leave user id empty to pick random seed users from the region.</p>
+    </div>
+    <div id="q-out"></div>
+  </section>
+
+  <!-- ===================== Strategy comparison ===================== -->
+  <section role="tabpanel" id="tab-compare" hidden>
+    <div class="card">
+      <h2>Join traffic per strategy — measured vs estimated (WAN bytes, log scale)</h2>
+      <div class="toolbar">
+        <button id="c-run" class="primary">Run comparison</button>
+        <label class="muted">seeds <input id="c-batch" type="number" min="1" max="500" value="40" style="width:80px"></label>
+        <select id="c-objective"><option value="bytes">objective: bytes</option><option value="time">objective: time</option></select>
+        <button id="c-view">Table view</button>
+        <span class="spacer"></span>
+        <span class="legend"><span><i style="background:var(--series-1)"></i>Measured</span><span><i style="background:var(--series-2)"></i>Estimated</span></span>
+      </div>
+      <div id="c-meta" class="muted"></div>
+      <div id="c-chart"></div>
+      <div id="c-table" hidden></div>
+    </div>
+  </section>
+
+  <!-- ===================== Activity ===================== -->
+  <section role="tabpanel" id="tab-activity" hidden>
+    <div class="card"><h2>Query history (newest first)</h2><div class="scroll" id="history"></div></div>
+    <div class="card"><h2>Message feed (newest first)</h2><div class="scroll" id="feed"></div></div>
+  </section>
+</main>
+<div id="tooltip" role="tooltip"></div>
+
+<script>
+"use strict";
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmtN = (n) => Math.round(n).toLocaleString("en-US");
+const fmtB = (b) => b >= 1e6 ? (b / 1e6).toFixed(2) + " MB" : b >= 1e3 ? (b / 1e3).toFixed(1) + " KB" : Math.round(b) + " B";
+const fmtMs = (ms) => ms >= 1000 ? (ms / 1000).toFixed(2) + " s" : ms.toFixed(0) + " ms";
+const fmtUp = (ms) => { const s = Math.floor(ms / 1000); return s < 60 ? s + " s" : s < 3600 ? Math.floor(s / 60) + " min " + (s % 60) + " s" : Math.floor(s / 3600) + " h " + Math.floor(s % 3600 / 60) + " min"; };
+const statusHtml = (up) => up ? '<span class="status up"><span class="dot" aria-hidden="true"></span>Up</span>' : '<span class="status down"><span class="dot" aria-hidden="true"></span>✕ Down</span>';
+function table(headers, rows, numCols = []) {
+  return `<table><thead><tr>${headers.map((h, i) => `<th class="${numCols.includes(i) ? "num" : ""}">${esc(h)}</th>`).join("")}</tr></thead><tbody>${
+    rows.map((r) => `<tr${r.cls ? ` class="${r.cls}"` : ""}>${(r.cells || r).map((c, i) => `<td class="${numCols.includes(i) ? "num" : ""}${c && c.hl ? " hl" : ""}">${c && c.html !== undefined ? c.html : esc(c)}</td>`).join("")}</tr>`).join("")
+  }</tbody></table>`;
+}
+async function api(path, body) {
+  const res = await fetch(path, body === undefined ? {} : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  const j = await res.json();
+  if (!res.ok) throw new Error(j.error || res.statusText);
+  return j;
+}
+
+// ---------------- theme ----------------
+const savedTheme = localStorage.getItem("sgdb-theme");
+if (savedTheme) document.documentElement.dataset.theme = savedTheme;
+$("#theme").onclick = () => {
+  const dark = document.documentElement.dataset.theme ? document.documentElement.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  document.documentElement.dataset.theme = dark ? "light" : "dark";
+  localStorage.setItem("sgdb-theme", document.documentElement.dataset.theme);
+  if (lastCompare) drawChart(lastCompare);
+};
+
+// ---------------- tabs ----------------
+document.querySelectorAll("nav [role=tab]").forEach((b) => b.onclick = () => {
+  document.querySelectorAll("nav [role=tab]").forEach((x) => x.setAttribute("aria-selected", x === b));
+  document.querySelectorAll("section[role=tabpanel]").forEach((s) => s.hidden = s.id !== "tab-" + b.dataset.tab);
+  window.history.replaceState(null, "", "#" + b.dataset.tab);
+});
+function openTabFromHash() {
+  const b = document.querySelector(`nav [data-tab="${location.hash.slice(1)}"]`);
+  if (b) b.click();
+}
+
+// ---------------- state ----------------
+let overview = null, status = null, lastCompare = null;
+const queryHistory = [], feed = [];
+
+// ---------------- Sites tab ----------------
+const POS = { S3: [210, 135], S2: [470, 95], S1: [560, 290], S4: [760, 190], SA: [275, 305] };
+// where along each link its latency label sits (0.5 = midpoint), tuned so labels never collide
+const LABEL_T = { "S1-S2": 0.62, "S3-S4": 0.3, "S1-S3": 0.45 };
+const CITY_BELOW = { S1: true };
+function drawMap() {
+  if (!overview) return;
+  const svg = $("#map");
+  const up = (id) => status ? status.sites.find((s) => s.id === id)?.up : true;
+  const ids = overview.sites.map((s) => s.id);
+  let h = "";
+  // site-to-site links
+  for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) {
+    const [x1, y1] = POS[ids[i]], [x2, y2] = POS[ids[j]];
+    const lat = overview.siteLatency[i][j];
+    const live = up(ids[i]) && up(ids[j]);
+    h += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="var(--axis)" stroke-width="2" ${live ? "" : 'stroke-dasharray="4 5" opacity=".5"'}/>`;
+    const t = LABEL_T[ids[i] + "-" + ids[j]] ?? LABEL_T[ids[j] + "-" + ids[i]] ?? 0.5;
+    const mx = x1 + (x2 - x1) * t, my = y1 + (y2 - y1) * t;
+    h += `<rect x="${mx - 22}" y="${my - 10}" width="44" height="20" rx="6" fill="var(--surface-1)" stroke="var(--border)"/><text x="${mx}" y="${my + 4}" text-anchor="middle" font-size="12">${lat} ms</text>`;
+  }
+  // SA region (no site)
+  const [sx, sy] = POS.SA, [vx, vy] = POS.S3;
+  h += `<line x1="${sx}" y1="${sy}" x2="${vx}" y2="${vy}" stroke="var(--axis)" stroke-width="2" stroke-dasharray="6 5"/>`;
+  h += `<text x="${(sx + vx) / 2 + 30}" y="${(sy + vy) / 2 + 8}" font-size="12" class="secondary">${overview.regionLatency.SA.NA} ms</text>`;
+  h += `<rect x="${sx - 62}" y="${sy - 18}" width="124" height="36" rx="18" fill="var(--surface-2)" stroke="var(--axis)" stroke-dasharray="5 4"/>`;
+  h += `<text x="${sx}" y="${sy - 1}" text-anchor="middle" font-size="12" font-weight="600">SA users</text><text x="${sx}" y="${sy + 13}" text-anchor="middle" font-size="11" class="secondary">no site — served by S3</text>`;
+  // site nodes
+  for (const s of overview.sites) {
+    const [x, y] = POS[s.id];
+    const isUp = up(s.id);
+    h += `<g><circle cx="${x}" cy="${y}" r="30" fill="var(--surface-1)" stroke="${isUp ? "var(--good)" : "var(--critical)"}" stroke-width="3"/>`;
+    h += `<text x="${x}" y="${y - 2}" text-anchor="middle" font-size="15" font-weight="700">${s.id}</text>`;
+    h += `<text x="${x}" y="${y + 14}" text-anchor="middle" font-size="11">${isUp ? "● up" : "✕ down"}</text>`;
+    h += `<text x="${x}" y="${CITY_BELOW[s.id] ? y + 78 : y - 40}" text-anchor="middle" font-size="12" font-weight="600">${esc(s.city)}</text>`;
+    const regs = [...new Set(s.fragments.map((f) => f.split("_")[1]))];
+    regs.forEach((r, k) => {
+      const primary = overview.allocation.primaries[r] === s.id;
+      const bx = x - (regs.length * 60) / 2 + k * 60 + 2, by = y + 38;
+      h += `<rect x="${bx}" y="${by}" width="56" height="20" rx="5" fill="var(--surface-2)" stroke="var(--text-secondary)" ${primary ? "" : 'stroke-dasharray="3 3"'}/>`;
+      h += `<text x="${bx + 28}" y="${by + 14}" text-anchor="middle" font-size="11">${r}${primary ? "" : " (rep)"}</text>`;
+    });
+  }
+  svg.innerHTML = h;
+}
+function drawSiteCards() {
+  if (!status || !overview) return;
+  $("#site-cards").innerHTML = status.sites.map((s) => {
+    const prims = overview.sites.find((x) => x.id === s.id).fragments;
+    return `<div class="card site-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+        <h2 style="margin:0">${s.id} · ${esc(s.city)}</h2>${statusHtml(s.up)}
+      </div>
+      <div class="row"><span>Ping</span><span>${s.pingMs === null ? "—" : s.pingMs + " ms"}</span></div>
+      <div class="row"><span>Uptime</span><span>${s.up ? fmtUp(s.uptimeMs) : "—"}</span></div>
+      <div class="row"><span>Requests</span><span>${fmtN(s.counters.requests)}</span></div>
+      <div class="row"><span>Bytes in / out</span><span>${fmtB(s.counters.bytesIn)} / ${fmtB(s.counters.bytesOut)}</span></div>
+      <div class="row"><span>Errors</span><span>${fmtN(s.counters.errors)}</span></div>
+      <div style="margin:8px 0">${prims.map((f) => `<span class="pill ${overview.allocation.primaries[f.split("_")[1]] === s.id ? "" : "replica"}">${esc(f)}</span>`).join("")}</div>
+      <button data-site="${s.id}" data-action="${s.up ? "stop" : "start"}">${s.up ? "Stop site" : "Start site"}</button>
+    </div>`;
+  }).join("");
+  document.querySelectorAll("#site-cards button[data-site]").forEach((b) => b.onclick = async () => {
+    b.disabled = true;
+    try { await api(`/api/sites/${b.dataset.site}/${b.dataset.action}`, {}); } catch (e) { alert(e.message); }
+    b.disabled = false;
+  });
+}
+function drawHeader() {
+  if (!status) return;
+  const h = status.header;
+  $("#h-sites").textContent = `${h.sitesOnline} / ${h.sites}`;
+  $("#h-users").textContent = fmtN(h.users);
+  $("#h-friends").textContent = fmtN(h.friendships);
+  $("#h-queries").textContent = fmtN(h.queries);
+  $("#h-wan").textContent = fmtB(h.wanBytes);
+}
+
+// ---------------- Fragmentation & allocation tab ----------------
+function drawDesign() {
+  const o = overview;
+  $("#minterms").innerHTML = `<p>${o.minterms.total} minterms generated from 5 simple predicates <code>region = r</code>; <b>${o.minterms.eliminated}</b> contradictory eliminated, <b>${o.minterms.kept.length}</b> kept.</p>
+    ${table(["Eliminated", "Reason"], o.minterms.reasons.map((r) => [r.count, r.reason]), [0])}
+    <h3>Kept minterms</h3>${table(["Region", "Minterm"], o.minterms.kept.map((m) => [m.region, { html: `<code>${esc(m.text)}</code>` }]))}`;
+  $("#correctness").innerHTML = table(["Relation", "Completeness", "Disjointness", "Reconstruction"],
+    o.correctness.map((c) => [c.relation, ...[c.completeness, c.disjointness, c.reconstruction].map((v) => ({ html: v ? '<span class="ok">✓ pass</span>' : '<span class="error">✕ fail</span>' }))]))
+    + `<p class="muted">${o.correctness.map((c) => esc(c.relation + ": " + c.details)).join("<br>")}</p>`;
+  $("#fragments").innerHTML = table(["Fragment", "Definition", "Rows", "Users", "Σdeg", "Σdeg²", "Friend degree", "Row bytes", "Dup. factor", "Copies"],
+    o.fragments.map((f) => { const s = f.stats || {}; return [f.name, { html: `<code>${esc(f.definition)}</code>` }, fmtN(s.rows || 0), fmtN(s.users || 0),
+      f.relation === "FRIENDSHIP" ? fmtN(s.sumDeg) : "—", f.relation === "FRIENDSHIP" ? fmtN(s.sumDeg2) : "—",
+      f.relation === "FRIENDSHIP" && s.sumDeg ? (s.sumDeg2 / s.sumDeg).toFixed(1) : "—", s.avgRowBytes ? s.avgRowBytes.toFixed(1) : "—",
+      f.relation === "FRIENDSHIP" ? s.dupFactor.toFixed(2) : "—", f.copies.map((c, i) => i ? c + " (replica)" : c + " (primary)").join(", ")]; }), [2, 3, 4, 5, 6, 7, 8]);
+  const a = o.allocation, sites = o.sites.map((s) => s.id);
+  $("#costs").innerHTML = table(["Unit", "Rows", "Updates", ...o.sites.map((s) => `${s.id} ${s.city}`)],
+    a.units.map((u) => [u.region, fmtN(u.rows), fmtN(a.workload.updates[u.region]), ...sites.map((s) => ({ html: fmtN(a.cost[u.region][s]) + (a.primaries[u.region] === s ? " ★" : ""), hl: a.primaries[u.region] === s }))]), [1, 2, 3, 4, 5, 6])
+    + `<p class="muted">★ = chosen primary site (lowest cost with capacity). Workload: ${a.workload.readsPerFriendship} suggestion queries per user, ${a.workload.updatesPerUser} updates per user. Capacity ${fmtN(Object.values(a.capacity)[0])} rows per site.</p>`;
+  const reps = Object.entries(a.replicas).filter(([, v]) => v.length).map(([r, v]) => `${r} → ${v.join(", ")}`);
+  $("#replication").innerHTML = `<p>Replicas: <b>${reps.length ? esc(reps.join("; ")) : "none"}</b>. A replica is added only when the read latency it saves exceeds the cost of propagating updates to it.</p>`
+    + table(["Round", "Unit", "Candidate site", "Read benefit", "Update cost", "Benefit / cost", "Decision"],
+      a.candidates.filter((c) => c.round === 1 || c.added).map((c) => ({ cls: c.added ? "chosen" : "", cells: [c.round, c.region, c.site, fmtN(c.benefit), fmtN(c.cost), (c.benefit / Math.max(1, c.cost)).toFixed(2), { html: c.added ? '<span class="ok">✓ replicate</span>' : c.benefit > c.cost ? "beneficial, no room / not best" : "no" }] })), [0, 3, 4, 5]);
+}
+
+// ---------------- Query console ----------------
+function renderQuery(r) {
+  const fr = r.plan.fragments;
+  const strategies = ["ship-whole", "broadcast", "semijoin", "bloom", "expand"];
+  const seedList = Object.keys(r.results);
+  const sugg = seedList.slice(0, 3).map((s) => `<h3>Suggestions for ${s} (home ${r.homeSites[s]})</h3>` +
+    table(["User", "Name", "Mutual friends"], r.results[s].map((x) => [x.id, x.name, x.mutual]), [2])).join("");
+  return `
+  ${r.failovers.length ? `<div class="fail-note"><b>Failover:</b><br>${r.failovers.map(esc).join("<br>")}</div>` : ""}
+  <div class="grid cols-2">
+    <div class="card"><h2>Summary</h2>
+      ${table(["", ""], [
+        ["Seeds", r.seeds.length === 1 ? r.seeds[0] + " (" + r.seedRegions[r.seeds[0]] + ")" : r.seeds.length + " users"],
+        ["Home site / coordinator", r.coordinator], ["Strategy", r.strategy], ["Objective", r.objective],
+        ["WAN bytes (all phases)", fmtB(r.traffic.wanBytes)], ["Join WAN: measured / estimated", fmtB(r.traffic.joinWanBytes) + " / " + fmtB(r.traffic.joinEstimatedWanBytes)],
+        ["Simulated response time", fmtMs(r.traffic.simMs)], ["Messages", r.traffic.messages], ["Wall time", fmtMs(r.wallMs)]])}
+      ${sugg}${seedList.length > 3 ? `<p class="muted">… ${r.seeds.length - 3} more seeds</p>` : ""}
+    </div>
+    <div class="card"><h2>Eliminated fragments</h2>
+      ${table(["Phase", "Fragment", "Reason"], r.plan.eliminated.map((e) => [e.phase, e.fragment, e.reason]))}
+      <h3>Phases</h3>${table(["Phase", "Messages", "WAN bytes", "Simulated time"], r.phases.map((p) => [p.name, p.messages, fmtB(p.wanBytes), fmtMs(p.simMs)]), [1, 2, 3])}
+    </div>
+  </div>
+  <div class="card"><h2>Optimizer cost table — estimated WAN bytes per fragment (highlighted = chosen)</h2>
+    ${table(["Fragment", "Site", "Ids", "Pairs", ...strategies, "Measured"], fr.map((p) => [p.fragment, p.site, p.ids, p.pairs,
+      ...strategies.map((s) => ({ html: fmtB(p.estimates[s].wanBytes) + (s === "bloom" && p.estimates[s].fpr ? ` <span class="muted">(fpr ${p.estimates[s].fpr})</span>` : ""), hl: p.chosen === s })),
+      fmtB(p.measuredWanBytes) + (p.falseMatches ? ` (${p.falseMatches} false)` : "")]), [2, 3, 4, 5, 6, 7, 8, 9])}
+    <p class="muted">A fragment on the coordinator site costs 0 WAN bytes under every strategy; ties go to the fewest bytes moved.</p>
+  </div>
+  <div class="grid cols-2">
+    <div class="card"><h2>Reduced query tree</h2><pre>${esc(r.plan.finalTree)}</pre></div>
+    <div class="card"><h2>Global query tree</h2><pre>${esc(r.plan.globalTree)}</pre></div>
+  </div>
+  <div class="card"><h2>Messages</h2><div class="scroll">${table(["#", "Phase", "From → to", "Endpoint", "Fragment", "Request", "Response", "WAN", "Sim. time"],
+    r.messages.map((m) => [m.seq, m.phase, m.from + " → " + m.to, m.endpoint, m.fragment || "", fmtB(m.requestBytes), fmtB(m.responseBytes), m.wanBytes ? fmtB(m.wanBytes) : "local", fmtMs(m.simMs)]), [0, 5, 6, 7, 8])}</div></div>`;
+}
+function formBody() {
+  const f = new FormData($("#qform"));
+  return Object.fromEntries([...f.entries()].map(([k, v]) => [k, String(v).trim()]));
+}
+$("#qform").onsubmit = async (ev) => {
+  ev.preventDefault();
+  const btn = $("#q-run"); btn.disabled = true;
+  $("#q-out").innerHTML = '<div class="card muted">Running…</div>';
+  try { $("#q-out").innerHTML = renderQuery(await api("/api/query", formBody())); }
+  catch (e) { $("#q-out").innerHTML = `<div class="card error">✕ ${esc(e.message)}</div>`; }
+  btn.disabled = false;
+};
+$("#q-compare").onclick = async () => {
+  const btn = $("#q-compare"); btn.disabled = true;
+  try {
+    const res = await api("/api/compare", formBody());
+    showCompare(res);
+    document.querySelector('nav [data-tab="compare"]').click();
+  } catch (e) { $("#q-out").innerHTML = `<div class="card error">✕ ${esc(e.message)}</div>`; }
+  btn.disabled = false;
+};
+
+// ---------------- Strategy comparison chart ----------------
+function showCompare(res) {
+  lastCompare = res;
+  $("#c-meta").textContent = `${res.seeds === 1 ? "user " + res.firstSeed : res.seeds + " seed users"} · objective ${res.objective} · every answer checked against the centralized reference`;
+  drawChart(res);
+  $("#c-table").innerHTML = table(["Strategy", "Measured join WAN", "Estimated join WAN", "Total WAN", "Simulated time", "Messages", "Answer"],
+    res.rows.map((r) => [r.strategy, fmtB(r.joinWanBytes), fmtB(r.joinEstimatedWanBytes), fmtB(r.totalWanBytes), fmtMs(r.simMs), r.messages,
+      { html: r.correct ? '<span class="ok">✓ matches reference</span>' : '<span class="error">✕ differs</span>' }]), [1, 2, 3, 4, 5])
+    + `<p class="muted">Optimizer choices: ${esc(res.rows.find((r) => r.strategy === "optimizer")?.chosen || "")}</p>`;
+}
+function drawChart(res) {
+  const rows = res.rows;
+  const W = 900, labelW = 110, right = 90, barH = 12, gap = 2, groupH = barH * 2 + gap + 18, top = 10, axisH = 28;
+  const H = top + rows.length * groupH + axisH;
+  const vals = rows.flatMap((r) => [r.joinWanBytes, r.joinEstimatedWanBytes]).filter((v) => v > 0);
+  const lo = Math.pow(10, Math.floor(Math.log10(Math.max(1, Math.min(...vals, 100)))));
+  const hi = Math.pow(10, Math.ceil(Math.log10(Math.max(...vals, 10))));
+  const x = (v) => labelW + (Math.log10(Math.max(v, lo)) - Math.log10(lo)) / (Math.log10(hi) - Math.log10(lo)) * (W - labelW - right);
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Measured versus estimated join traffic per strategy, log scale">`;
+  for (let d = lo; d <= hi; d *= 10) {
+    s += `<line x1="${x(d)}" x2="${x(d)}" y1="${top}" y2="${H - axisH}" stroke="var(--grid)" stroke-width="1"/>`;
+    s += `<text x="${x(d)}" y="${H - axisH + 16}" text-anchor="middle" font-size="11" class="secondary">${fmtB(d)}</text>`;
+  }
+  s += `<line x1="${labelW}" x2="${labelW}" y1="${top}" y2="${H - axisH}" stroke="var(--axis)"/>`;
+  rows.forEach((r, i) => {
+    const y0 = top + i * groupH + 6;
+    s += `<text x="${labelW - 10}" y="${y0 + barH + 4}" text-anchor="end" font-size="12" font-weight="${r.strategy === "optimizer" ? 700 : 400}">${esc(r.strategy)}${r.correct ? "" : " ✕"}</text>`;
+    [["Measured", r.joinWanBytes, "var(--series-1)"], ["Estimated", r.joinEstimatedWanBytes, "var(--series-2)"]].forEach(([name, v, color], k) => {
+      const y = y0 + k * (barH + gap);
+      const w = Math.max(2, x(v) - labelW);
+      // bar with a 4px rounded data end, square at the baseline
+      s += `<path d="M${labelW},${y} h${w - 4} a4,4 0 0 1 4,4 v${barH - 8} a4,4 0 0 1 -4,4 h${-(w - 4)} z" fill="${color}"/>`;
+      s += `<text x="${labelW + w + 6}" y="${y + barH - 2}" font-size="11" class="secondary">${fmtB(v)}</text>`;
+      s += `<rect class="hit" x="${labelW}" y="${y - 1}" width="${W - labelW - right + 60}" height="${barH + 2}" fill="transparent" data-tip="${esc(`<b>${r.strategy}</b> — ${name}<br>${fmtB(v)} join WAN<br>measured ${fmtB(r.joinWanBytes)} · estimated ${fmtB(r.joinEstimatedWanBytes)}<br>simulated time ${fmtMs(r.simMs)} · ${r.messages} messages<br>${r.correct ? "✓ answer matches reference" : "✕ answer differs"}`)}"/>`;
+    });
+  });
+  s += `</svg>`;
+  $("#c-chart").innerHTML = s;
+  const tip = $("#tooltip");
+  $("#c-chart").querySelectorAll(".hit").forEach((el) => {
+    el.addEventListener("mousemove", (e) => { tip.innerHTML = el.dataset.tip; tip.style.display = "block"; tip.style.left = Math.min(e.clientX + 14, innerWidth - 300) + "px"; tip.style.top = e.clientY + 14 + "px"; });
+    el.addEventListener("mouseleave", () => tip.style.display = "none");
+  });
+}
+$("#c-run").onclick = async () => {
+  const b = $("#c-run"); b.disabled = true; $("#c-meta").textContent = "Running every strategy…";
+  try { showCompare(await api("/api/compare", { batch: $("#c-batch").value, objective: $("#c-objective").value })); }
+  catch (e) { $("#c-meta").innerHTML = `<span class="error">✕ ${esc(e.message)}</span>`; }
+  b.disabled = false;
+};
+$("#c-view").onclick = () => {
+  const showTable = $("#c-table").hidden;
+  $("#c-table").hidden = !showTable; $("#c-chart").hidden = showTable;
+  $("#c-view").textContent = showTable ? "Chart view" : "Table view";
+};
+
+// ---------------- Activity ----------------
+function drawActivity() {
+  $("#history").innerHTML = queryHistory.length ? table(["#", "Time", "Kind", "Seeds", "Strategy", "Coordinator", "WAN", "Sim. time", "Msgs", "Result"],
+    queryHistory.map((q) => [q.id, new Date(q.at).toLocaleTimeString(), q.kind, q.seeds === 1 ? q.firstSeed : q.seeds + " users", q.strategy, q.coordinator || "—", fmtB(q.wanBytes), fmtMs(q.simMs), q.messages,
+      { html: q.ok ? (q.failovers.length ? '<span class="ok">✓ ok</span> (failover)' : '<span class="ok">✓ ok</span>') : `<span class="error">✕ ${esc(q.error)}</span>` }]), [0, 6, 7, 8]) : '<p class="muted">No queries yet.</p>';
+  $("#feed").innerHTML = feed.length ? `<table class="feed">${table(["#", "Phase", "From → to", "Endpoint", "Fragment", "Bytes", "WAN", "Status"],
+    feed.slice(-200).reverse().map((m) => [m.seq, m.phase, m.from + " → " + m.to, m.endpoint, m.fragment || "", fmtB(m.requestBytes + m.responseBytes), m.wanBytes ? fmtB(m.wanBytes) : "local",
+      { html: m.ok ? "ok" : `<span class="error">✕ ${esc(m.error)}</span>` }]), [0, 5, 6])}</div>` : '<p class="muted">No messages yet.</p>';
+}
+
+// ---------------- live updates (SSE) ----------------
+function connect() {
+  const es = new EventSource("/api/events");
+  es.onopen = () => { $("#conn").textContent = "● live"; };
+  es.onerror = () => { $("#conn").textContent = "✕ disconnected — retrying"; };
+  es.addEventListener("status", (e) => { status = JSON.parse(e.data); drawHeader(); drawMap(); drawSiteCards(); });
+  es.addEventListener("history", (e) => { const d = JSON.parse(e.data); queryHistory.splice(0, queryHistory.length, ...d.queries); if (d.lastCompare && !lastCompare) showCompare(d.lastCompare); feed.splice(0, feed.length, ...d.messages); drawActivity(); });
+  es.addEventListener("query", (e) => { queryHistory.unshift(JSON.parse(e.data)); if (queryHistory.length > 200) queryHistory.pop(); drawActivity(); });
+  es.addEventListener("messages", (e) => { feed.push(...JSON.parse(e.data)); if (feed.length > 500) feed.splice(0, feed.length - 500); drawActivity(); });
+}
+
+(async function init() {
+  overview = await api("/api/overview");
+  const sel = $("#qform [name=strategy]");
+  sel.innerHTML = overview.modes.map((m) => `<option>${m}</option>`).join("");
+  $("#qform [name=region]").innerHTML += overview.regions.map((r) => `<option value="${r.id}">${r.id} — ${esc(r.name)}</option>`).join("");
+  $("#q-user").value = overview.demoUser;
+  status = await api("/api/status");
+  const h = await api("/api/history");
+  queryHistory.push(...h.queries); feed.push(...h.messages);
+  if (h.lastCompare) showCompare(h.lastCompare);
+  drawDesign(); drawHeader(); drawMap(); drawSiteCards(); drawActivity();
+  openTabFromHash();
+  connect();
+})().catch((e) => { document.querySelector("main").innerHTML = `<div class="card error">✕ Could not load the monitor: ${esc(e.message)}</div>`; });
+</script>
+</body>
+</html>

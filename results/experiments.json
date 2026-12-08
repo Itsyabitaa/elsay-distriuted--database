@@ -1,0 +1,448 @@
+{
+  "exp1": {
+    "user": 4000720,
+    "single": [
+      {
+        "strategy": "ship-whole",
+        "joinWanBytes": 5339556,
+        "joinEstimatedWanBytes": 5339564,
+        "joinBytes": 6279190,
+        "joinEstimatedBytes": 6279200,
+        "totalWanBytes": 5339556,
+        "simMs": 418.10424,
+        "messages": 7,
+        "correct": true,
+        "chosen": "NA:ship-whole SA:ship-whole EU:ship-whole AF:ship-whole AS:ship-whole"
+      },
+      {
+        "strategy": "broadcast",
+        "joinWanBytes": 13120,
+        "joinEstimatedWanBytes": 12512,
+        "joinBytes": 32888,
+        "joinEstimatedBytes": 34334,
+        "totalWanBytes": 13120,
+        "simMs": 280.39776,
+        "messages": 7,
+        "correct": true,
+        "chosen": "NA:broadcast SA:broadcast EU:broadcast AF:broadcast AS:broadcast"
+      },
+      {
+        "strategy": "semijoin",
+        "joinWanBytes": 12160,
+        "joinEstimatedWanBytes": 11552,
+        "joinBytes": 31832,
+        "joinEstimatedBytes": 33278,
+        "totalWanBytes": 12160,
+        "simMs": 280.37856,
+        "messages": 7,
+        "correct": true,
+        "chosen": "NA:semijoin SA:semijoin EU:semijoin AF:semijoin AS:semijoin"
+      },
+      {
+        "strategy": "bloom",
+        "joinWanBytes": 12297,
+        "joinEstimatedWanBytes": 13706,
+        "joinBytes": 32172,
+        "joinEstimatedBytes": 35712,
+        "totalWanBytes": 12297,
+        "simMs": 280.37968,
+        "messages": 7,
+        "correct": true,
+        "chosen": "NA:bloom SA:bloom EU:bloom AF:bloom AS:bloom"
+      },
+      {
+        "strategy": "expand",
+        "joinWanBytes": 13108,
+        "joinEstimatedWanBytes": 11749,
+        "joinBytes": 28954,
+        "joinEstimatedBytes": 29034,
+        "totalWanBytes": 13108,
+        "simMs": 280.41456,
+        "messages": 7,
+        "correct": true,
+        "chosen": "NA:expand SA:expand EU:expand AF:expand AS:expand"
+      },
+      {
+        "strategy": "optimizer",
+        "joinWanBytes": 12584,
+        "joinEstimatedWanBytes": 11342,
+        "joinBytes": 28430,
+        "joinEstimatedBytes": 28627,
+        "totalWanBytes": 12584,
+        "simMs": 280.37856,
+        "messages": 7,
+        "correct": true,
+        "chosen": "NA:semijoin SA:semijoin EU:expand AF:expand AS:semijoin"
+      }
+    ],
+    "batch": [
+      {
+        "strategy": "ship-whole",
+        "joinWanBytes": 4156582,
+        "joinEstimatedWanBytes": 4156588,
+        "joinBytes": 6279190,
+        "joinEstimatedBytes": 6279200,
+        "totalWanBytes": 4177915,
+        "simMs": 798.6478400000001,
+        "messages": 15,
+        "correct": true,
+        "chosen": "NA:ship-whole SA:ship-whole EU:ship-whole AF:ship-whole AS:ship-whole"
+      },
+      {
+        "strategy": "broadcast",
+        "joinWanBytes": 532068,
+        "joinEstimatedWanBytes": 608625,
+        "joinBytes": 947236,
+        "joinEstimatedBytes": 1151921,
+        "totalWanBytes": 553401,
+        "simMs": 672.39832,
+        "messages": 15,
+        "correct": true,
+        "chosen": "NA:broadcast SA:broadcast EU:broadcast AF:broadcast AS:broadcast"
+      },
+      {
+        "strategy": "semijoin",
+        "joinWanBytes": 509220,
+        "joinEstimatedWanBytes": 585777,
+        "joinBytes": 910308,
+        "joinEstimatedBytes": 1114993,
+        "totalWanBytes": 530553,
+        "simMs": 671.76664,
+        "messages": 15,
+        "correct": true,
+        "chosen": "NA:semijoin SA:semijoin EU:semijoin AF:semijoin AS:semijoin"
+      },
+      {
+        "strategy": "bloom",
+        "joinWanBytes": 506460,
+        "joinEstimatedWanBytes": 584173,
+        "joinBytes": 905766,
+        "joinEstimatedBytes": 1111273,
+        "totalWanBytes": 527793,
+        "simMs": 671.7076,
+        "messages": 15,
+        "correct": true,
+        "chosen": "NA:bloom SA:bloom EU:bloom AF:bloom AS:bloom"
+      },
+      {
+        "strategy": "expand",
+        "joinWanBytes": 533140,
+        "joinEstimatedWanBytes": 590627,
+        "joinBytes": 921671,
+        "joinEstimatedBytes": 1069970,
+        "totalWanBytes": 554473,
+        "simMs": 672.42168,
+        "messages": 15,
+        "correct": true,
+        "chosen": "NA:expand SA:expand EU:expand AF:expand AS:expand"
+      },
+      {
+        "strategy": "optimizer",
+        "joinWanBytes": 494223,
+        "joinEstimatedWanBytes": 577526,
+        "joinBytes": 882754,
+        "joinEstimatedBytes": 1056869,
+        "totalWanBytes": 515556,
+        "simMs": 671.7076,
+        "messages": 15,
+        "correct": true,
+        "chosen": "NA:expand SA:expand EU:bloom AF:expand AS:bloom"
+      }
+    ]
+  },
+  "exp2": [
+    {
+      "label": "1 user, friends in 5 regions",
+      "fragmentsBroadcast": 5,
+      "fragmentsLocalized": 5,
+      "requestBroadcast": 1500,
+      "requestLocalized": 444,
+      "joinWanBroadcast": 13120,
+      "joinWanLocalized": 12160
+    },
+    {
+      "label": "1 user (2000001), friends in 1 region",
+      "fragmentsBroadcast": 5,
+      "fragmentsLocalized": 1,
+      "requestBroadcast": 740,
+      "requestLocalized": 148,
+      "joinWanBroadcast": 477,
+      "joinWanLocalized": 0
+    },
+    {
+      "label": "batch of 60",
+      "fragmentsBroadcast": 5,
+      "fragmentsLocalized": 5,
+      "requestBroadcast": 46340,
+      "requestLocalized": 9412,
+      "joinWanBroadcast": 532068,
+      "joinWanLocalized": 509220
+    }
+  ],
+  "exp3": [
+    {
+      "updatesPerUser": 1,
+      "replicas": [
+        "NA@S4",
+        "EU@S1",
+        "EU@S3",
+        "AF@S2",
+        "AS@S2"
+      ],
+      "afS2BenefitCost": 4.970223214285714
+    },
+    {
+      "updatesPerUser": 2,
+      "replicas": [
+        "AF@S2",
+        "AS@S2"
+      ],
+      "afS2BenefitCost": 2.485111607142857
+    },
+    {
+      "updatesPerUser": 4,
+      "replicas": [
+        "AF@S2"
+      ],
+      "afS2BenefitCost": 1.2425558035714286
+    },
+    {
+      "updatesPerUser": 8,
+      "replicas": [],
+      "afS2BenefitCost": 0.6212779017857143
+    }
+  ],
+  "exp4": [
+    {
+      "users": 10000,
+      "rows": [
+        {
+          "strategy": "ship-whole",
+          "joinWanBytes": 2074208,
+          "joinEstimatedWanBytes": 2074214,
+          "joinBytes": 3139690,
+          "joinEstimatedBytes": 3139700,
+          "totalWanBytes": 2086909,
+          "simMs": 728.9109599999999,
+          "messages": 15,
+          "correct": true,
+          "chosen": "NA:ship-whole SA:ship-whole EU:ship-whole AF:ship-whole AS:ship-whole"
+        },
+        {
+          "strategy": "broadcast",
+          "joinWanBytes": 288606,
+          "joinEstimatedWanBytes": 291990,
+          "joinBytes": 474824,
+          "joinEstimatedBytes": 480138,
+          "totalWanBytes": 301307,
+          "simMs": 670.25352,
+          "messages": 15,
+          "correct": true,
+          "chosen": "NA:broadcast SA:broadcast EU:broadcast AF:broadcast AS:broadcast"
+        },
+        {
+          "strategy": "semijoin",
+          "joinWanBytes": 278990,
+          "joinEstimatedWanBytes": 282374,
+          "joinBytes": 458792,
+          "joinEstimatedBytes": 464106,
+          "totalWanBytes": 291691,
+          "simMs": 670.03208,
+          "messages": 15,
+          "correct": true,
+          "chosen": "NA:semijoin SA:semijoin EU:semijoin AF:semijoin AS:semijoin"
+        },
+        {
+          "strategy": "bloom",
+          "joinWanBytes": 277645,
+          "joinEstimatedWanBytes": 281624,
+          "joinBytes": 456435,
+          "joinEstimatedBytes": 462736,
+          "totalWanBytes": 290346,
+          "simMs": 669.9724,
+          "messages": 15,
+          "correct": true,
+          "chosen": "NA:bloom SA:bloom EU:bloom AF:bloom AS:bloom"
+        },
+        {
+          "strategy": "expand",
+          "joinWanBytes": 258742,
+          "joinEstimatedWanBytes": 279617,
+          "joinBytes": 435255,
+          "joinEstimatedBytes": 452712,
+          "totalWanBytes": 271443,
+          "simMs": 668.9159999999999,
+          "messages": 15,
+          "correct": true,
+          "chosen": "NA:expand SA:expand EU:expand AF:expand AS:expand"
+        },
+        {
+          "strategy": "optimizer",
+          "joinWanBytes": 264440,
+          "joinEstimatedWanBytes": 274365,
+          "joinBytes": 435686,
+          "joinEstimatedBytes": 444186,
+          "totalWanBytes": 277141,
+          "simMs": 668.9159999999999,
+          "messages": 15,
+          "correct": true,
+          "chosen": "NA:bloom SA:expand EU:bloom AF:bloom AS:expand"
+        }
+      ]
+    },
+    {
+      "users": 20000,
+      "rows": [
+        {
+          "strategy": "ship-whole",
+          "joinWanBytes": 4156582,
+          "joinEstimatedWanBytes": 4156588,
+          "joinBytes": 6279190,
+          "joinEstimatedBytes": 6279200,
+          "totalWanBytes": 4171021,
+          "simMs": 798.6424,
+          "messages": 15,
+          "correct": true,
+          "chosen": "NA:ship-whole SA:ship-whole EU:ship-whole AF:ship-whole AS:ship-whole"
+        },
+        {
+          "strategy": "broadcast",
+          "joinWanBytes": 340422,
+          "joinEstimatedWanBytes": 349764,
+          "joinBytes": 488254,
+          "joinEstimatedBytes": 510290,
+          "totalWanBytes": 354861,
+          "simMs": 671.44968,
+          "messages": 15,
+          "correct": true,
+          "chosen": "NA:broadcast SA:broadcast EU:broadcast AF:broadcast AS:broadcast"
+        },
+        {
+          "strategy": "semijoin",
+          "joinWanBytes": 330918,
+          "joinEstimatedWanBytes": 340260,
+          "joinBytes": 471774,
+          "joinEstimatedBytes": 493810,
+          "totalWanBytes": 345357,
+          "simMs": 671.2339999999999,
+          "messages": 15,
+          "correct": true,
+          "chosen": "NA:semijoin SA:semijoin EU:semijoin AF:semijoin AS:semijoin"
+        },
+        {
+          "strategy": "bloom",
+          "joinWanBytes": 329598,
+          "joinEstimatedWanBytes": 340019,
+          "joinBytes": 469863,
+          "joinEstimatedBytes": 493591,
+          "totalWanBytes": 344037,
+          "simMs": 671.17016,
+          "messages": 15,
+          "correct": true,
+          "chosen": "NA:bloom SA:bloom EU:bloom AF:bloom AS:bloom"
+        },
+        {
+          "strategy": "expand",
+          "joinWanBytes": 328588,
+          "joinEstimatedWanBytes": 340574,
+          "joinBytes": 462992,
+          "joinEstimatedBytes": 489915,
+          "totalWanBytes": 343027,
+          "simMs": 670.11904,
+          "messages": 15,
+          "correct": true,
+          "chosen": "NA:expand SA:expand EU:expand AF:expand AS:expand"
+        },
+        {
+          "strategy": "optimizer",
+          "joinWanBytes": 316735,
+          "joinEstimatedWanBytes": 326987,
+          "joinBytes": 448437,
+          "joinEstimatedBytes": 474975,
+          "totalWanBytes": 331174,
+          "simMs": 670.11904,
+          "messages": 15,
+          "correct": true,
+          "chosen": "NA:expand SA:semijoin EU:semijoin AF:bloom AS:expand"
+        }
+      ]
+    },
+    {
+      "users": 50000,
+      "rows": [
+        {
+          "strategy": "ship-whole",
+          "joinWanBytes": 10229640,
+          "joinEstimatedWanBytes": 10229646,
+          "joinBytes": 15697690,
+          "joinEstimatedBytes": 15697700,
+          "totalWanBytes": 10243365,
+          "simMs": 993.2540799999999,
+          "messages": 15,
+          "correct": true,
+          "chosen": "NA:ship-whole SA:ship-whole EU:ship-whole AF:ship-whole AS:ship-whole"
+        },
+        {
+          "strategy": "broadcast",
+          "joinWanBytes": 383316,
+          "joinEstimatedWanBytes": 369856,
+          "joinBytes": 536506,
+          "joinEstimatedBytes": 537453,
+          "totalWanBytes": 397041,
+          "simMs": 668.70952,
+          "messages": 15,
+          "correct": true,
+          "chosen": "NA:broadcast SA:broadcast EU:broadcast AF:broadcast AS:broadcast"
+        },
+        {
+          "strategy": "semijoin",
+          "joinWanBytes": 373444,
+          "joinEstimatedWanBytes": 359984,
+          "joinBytes": 519354,
+          "joinEstimatedBytes": 520301,
+          "totalWanBytes": 387169,
+          "simMs": 668.4343200000001,
+          "messages": 15,
+          "correct": true,
+          "chosen": "NA:semijoin SA:semijoin EU:semijoin AF:semijoin AS:semijoin"
+        },
+        {
+          "strategy": "bloom",
+          "joinWanBytes": 372838,
+          "joinEstimatedWanBytes": 362021,
+          "joinBytes": 520424,
+          "joinEstimatedBytes": 523649,
+          "totalWanBytes": 386563,
+          "simMs": 668.4271200000001,
+          "messages": 15,
+          "correct": true,
+          "chosen": "NA:bloom SA:bloom EU:bloom AF:bloom AS:bloom"
+        },
+        {
+          "strategy": "expand",
+          "joinWanBytes": 366112,
+          "joinEstimatedWanBytes": 367389,
+          "joinBytes": 504270,
+          "joinEstimatedBytes": 534182,
+          "totalWanBytes": 379837,
+          "simMs": 668.9983199999999,
+          "messages": 15,
+          "correct": true,
+          "chosen": "NA:expand SA:expand EU:expand AF:expand AS:expand"
+        },
+        {
+          "strategy": "optimizer",
+          "joinWanBytes": 363629,
+          "joinEstimatedWanBytes": 358146,
+          "joinBytes": 509539,
+          "joinEstimatedBytes": 518463,
+          "totalWanBytes": 377354,
+          "simMs": 668.4343200000001,
+          "messages": 15,
+          "correct": true,
+          "chosen": "NA:semijoin SA:semijoin EU:expand AF:semijoin AS:semijoin"
+        }
+      ]
+    }
+  ]
+}
