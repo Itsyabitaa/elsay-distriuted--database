@@ -9,7 +9,7 @@
  * N seeds are batched: one message per fragment per phase, not one per user (F-25).
  * If a site does not answer, it is marked down and the next copy is used (F-36).
  */
-import { Catalog } from "./catalog";
+import { Catalog, FragmentUnavailableError } from "./catalog";
 import { friendFragmentName, userFragmentName } from "./fragmentation";
 import { Dataset, Region, REGIONS, regionOf, SiteId, UserId } from "./model";
 import { Message, NetClient, PhaseRecord, SiteUnavailableError } from "./net/client";
@@ -218,7 +218,18 @@ export class Coordinator {
     const plans: FragmentPlan[] = [];
     for (const r of regions) {
       const fragment = friendFragmentName(r);
-      const site = this.catalog.pickCopy(r, coord); // throws "fragment X is unavailable"
+      let site: SiteId;
+      try {
+        site = this.catalog.pickCopy(r, coord);
+      } catch (e) {
+        // Broadcast also contacts fragments that hold none of the friends. If such a fragment
+        // is down its answer is provably empty, so skip it instead of failing the query.
+        if (e instanceof FragmentUnavailableError && !routed.has(r)) {
+          failovers.push(`${fragment} is unavailable; skipped because no friend id belongs to it`);
+          continue;
+        }
+        throw e; // a fragment the answer depends on: refuse rather than return a partial answer
+      }
       const ids = routed.get(r) ?? [];
       const pairs = pairsByRegion.get(r) ?? [];
       const job: FragmentJob = {

@@ -8,7 +8,7 @@ import { allocate, messageTimeMs, siteLatency, BANDWIDTH_BYTES_PER_MS } from "..
 import { BloomFilter } from "../bloom";
 import { Cluster } from "../cluster";
 import { compareStrategies, pickDemoUser, sampleSeeds } from "../compare";
-import { Coordinator, referenceFriendsOfFriends, sameAnswer } from "../coordinator";
+import { adjacency, Coordinator, referenceFriendsOfFriends, sameAnswer } from "../coordinator";
 import { generate, graphStats } from "../datagen";
 import { fragment, fragmentFriendships, generateMinterms, regionPredicates } from "../fragmentation";
 import { Dataset, makeUserId, regionOf, REGIONS } from "../model";
@@ -238,6 +238,66 @@ test("failover: a site that dies without notice is detected and the replica is u
   assert.equal(cluster.catalog.isUp("S1"), false);
   await cluster.server("S1")!.start();
   cluster.catalog.setUp("S1", true);
+});
+// ---------------------------------------------------------------- robustness / regressions
+test("correctness sweep: 60 random users x every strategy, incl. zero-friend and max-degree users", async () => {
+  const adj = adjacency(cluster.ds);
+  const byDeg = [...cluster.ds.users].sort((a, b) => adj.get(a.id)!.length - adj.get(b.id)!.length);
+  assert.equal(adj.get(byDeg[0].id)!.length, 0, "dataset has a user with no friends");
+  const seeds = [byDeg[0].id, byDeg[byDeg.length - 1].id, ...sampleSeeds(cluster.ds, 58, 11)];
+  for (const s of seeds) {
+    for (const m of MODES) {
+      const r = await co.query([s], { strategy: m, k: 10 });
+      assert.ok(sameAnswer(r.results[s], referenceFriendsOfFriends(cluster.ds, s, 10)), `user ${s}, ${m}`);
+    }
+  }
+});
+test("concurrency: 40 parallel mixed queries all match the reference", async () => {
+  const seeds = sampleSeeds(cluster.ds, 40, 5);
+  const res = await Promise.all(seeds.map((s, i) => co.query(i % 3 ? [s] : seeds.slice(i, i + 5), { strategy: MODES[i % MODES.length] })));
+  for (const r of res) for (const s of r.seeds) assert.ok(sameAnswer(r.results[s], referenceFriendsOfFriends(cluster.ds, s, 10)));
+});
+test("regression: malformed site requests get 4xx, absurd Bloom filters cannot stall a site", async () => {
+  const url = cluster.catalog.urlOf("S2");
+  const post = (path: string, body: string) => fetch(url + path, { method: "POST", body, signal: AbortSignal.timeout(3000) });
+  for (const body of ["null", "[]", "7"]) assert.equal((await post("/semijoin", body)).status, 400, `body ${body}`);
+  const huge = JSON.stringify({ fragment: "FRIENDSHIP_EU", bloom: { m: 64, k: 100_000_000, bits: "AAAAAAAAAAA=" } });
+  assert.equal((await post("/bloom-semijoin", huge)).status, 400);
+  assert.equal((await post("/expand", JSON.stringify({ fragment: "FRIENDSHIP_EU", pairs: [["a", "b"]] }))).status, 400);
+  assert.equal((await post("/load", JSON.stringify({ fragment: "USERS_EU", rows: [[3000001, 5, "EU", 2020]] }))).status, 400);
+  assert.throws(() => new BloomFilter(64, 33));
+  assert.equal((await fetch(url + "/health")).status, 200, "site still responsive");
+});
+test("regression: broadcast skips a dead fragment that holds none of the friends", async () => {
+  const adj = adjacency(cluster.ds);
+  const u = cluster.ds.users.find((x) => x.region === "AF" && adj.get(x.id)!.length > 3 && adj.get(x.id)!.every((f) => regionOf(f) !== "EU"))!.id;
+  await cluster.stopSite("S2"); // EU has no replica
+  try {
+    const r = await co.query([u], { strategy: "broadcast" });
+    assert.ok(sameAnswer(r.results[u], referenceFriendsOfFriends(cluster.ds, u, 10)));
+    assert.ok(r.failovers.some((f) => /FRIENDSHIP_EU is unavailable; skipped/.test(f)));
+    const needsEU = cluster.ds.users.find((x) => x.region === "AF" && adj.get(x.id)!.some((f) => regionOf(f) === "EU"))!.id;
+    await assert.rejects(co.query([needsEU], { strategy: "broadcast" }), /fragment EU is unavailable/);
+  } finally {
+    await cluster.startSite("S2");
+  }
+});
+test("regression: a site crashing mid-query never yields a wrong or partial answer", async () => {
+  const adj = adjacency(cluster.ds);
+  const users = cluster.ds.users.filter((u) => u.region !== "AS" && adj.get(u.id)!.some((f) => regionOf(f) === "AS")).slice(0, 24);
+  const runs = users.map((u, i) => co.query([u.id], { strategy: MODES[i % MODES.length] }).then((r) => r, (e: Error) => e));
+  await cluster.server("S4")!.stop(); // AS has no replica
+  for (const r of await Promise.all(runs)) {
+    if (r instanceof Error) assert.equal(r.message, "fragment AS is unavailable");
+    else assert.ok(sameAnswer(r.results[r.seeds[0]], referenceFriendsOfFriends(cluster.ds, r.seeds[0], 10)));
+  }
+  await cluster.server("S4")!.start();
+  cluster.catalog.setUp("S4", true);
+});
+test("regression: invalid allocation inputs are rejected", () => {
+  const f = fragment(generate({ users: 500, seed: 1 }));
+  assert.throws(() => allocate(f, { updatesPerUser: -1 }), /updates per user/);
+  assert.throws(() => allocate(f, { capacityShare: 0 }), /capacity share/);
 });
 test("shutdown in-process cluster", async () => {
   await cluster.shutdown();

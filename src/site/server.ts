@@ -69,6 +69,9 @@ export interface HealthResponse {
   counters: SiteCounters;
 }
 
+/** Largest request body a site accepts (bulk-load chunks are well under 1 MB). */
+export const MAX_BODY_BYTES = 64 * 1024 * 1024;
+
 class HttpError extends Error {
   constructor(public status: number, message: string) {
     super(message);
@@ -133,20 +136,32 @@ export class SiteServer {
   private async handle(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
     this.counters.requests++;
     const chunks: Buffer[] = [];
-    for await (const c of req) chunks.push(c as Buffer);
+    let size = 0;
+    let tooLarge = false;
+    for await (const c of req) {
+      size += (c as Buffer).length;
+      if (size > MAX_BODY_BYTES) tooLarge = true; // keep draining, but stop buffering
+      else chunks.push(c as Buffer);
+    }
     const raw = Buffer.concat(chunks);
-    this.counters.bytesIn += raw.length;
+    this.counters.bytesIn += size;
     let status = 200;
     let payload: unknown;
     try {
+      if (tooLarge) throw new HttpError(413, `request body larger than ${MAX_BODY_BYTES} bytes`);
       const url = new URL(req.url ?? "/", "http://site");
       let body: Record<string, unknown> = {};
       if (req.method === "POST") {
+        let parsed: unknown;
         try {
-          body = raw.length ? (JSON.parse(raw.toString("utf8")) as Record<string, unknown>) : {};
+          parsed = raw.length ? JSON.parse(raw.toString("utf8")) : {};
         } catch {
           throw new HttpError(400, "request body is not valid JSON");
         }
+        if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+          throw new HttpError(400, "request body must be a JSON object");
+        }
+        body = parsed as Record<string, unknown>;
       }
       payload = this.route(req.method ?? "GET", url.pathname, body);
     } catch (e) {
@@ -221,7 +236,9 @@ export class SiteServer {
     if (relation === "USERS") {
       for (const r of rows) {
         const row = r as UserRow;
-        if (!Array.isArray(row) || row.length !== 4) throw new HttpError(400, "USERS rows are [id, name, region, joined]");
+        if (!Array.isArray(row) || row.length !== 4 || typeof row[1] !== "string" || !Number.isInteger(row[3])) {
+          throw new HttpError(400, "USERS rows are [id: integer, name: string, region, joined: integer]");
+        }
         if (row[2] !== region || regionOf(row[0]) !== region) {
           throw new Error(`row ${JSON.stringify(row)} violates the predicate of ${name}: region = '${region}'`);
         }
@@ -238,7 +255,9 @@ export class SiteServer {
     } else {
       for (const r of rows) {
         const row = r as FriendRow;
-        if (!Array.isArray(row) || row.length !== 3) throw new HttpError(400, "FRIENDSHIP rows are [src, dst, since]");
+        if (!Array.isArray(row) || row.length !== 3 || !Number.isInteger(row[2])) {
+          throw new HttpError(400, "FRIENDSHIP rows are [src, dst, since] (integers)");
+        }
         let ok = false;
         try {
           ok = regionOf(row[0]) === region && regionOf(row[1]) !== undefined;
@@ -384,7 +403,9 @@ export class SiteServer {
     if (!Array.isArray(body.pairs)) throw new HttpError(400, "pairs must be an array");
     const counts = new Map<number, Map<number, number>>();
     for (const p of body.pairs as unknown[]) {
-      if (!Array.isArray(p) || p.length !== 2) throw new HttpError(400, "pairs are [seed, friend]");
+      if (!Array.isArray(p) || p.length !== 2 || !p.every((x) => Number.isInteger(x))) {
+        throw new HttpError(400, "pairs are [seed, friend] with integer ids");
+      }
       const [seed, friend] = p as [number, number];
       let m = counts.get(seed);
       if (!m) counts.set(seed, (m = new Map()));

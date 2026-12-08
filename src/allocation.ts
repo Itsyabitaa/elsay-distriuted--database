@@ -140,10 +140,15 @@ export interface AllocateOptions {
 
 export function allocate(frag: Fragmentation, opts: AllocateOptions = {}): Allocation {
   const updatesPerUser = opts.updatesPerUser ?? 4;
+  const readsPerFriendship = opts.readsPerFriendship ?? 2;
+  const capacityShare = opts.capacityShare ?? 0.7;
+  if (!Number.isFinite(updatesPerUser) || updatesPerUser < 0) throw new Error(`updates per user must be ≥ 0, got ${updatesPerUser}`);
+  if (!Number.isFinite(readsPerFriendship) || readsPerFriendship < 0) throw new Error(`reads per friendship must be ≥ 0, got ${readsPerFriendship}`);
+  if (!(capacityShare > 0 && capacityShare <= 1)) throw new Error(`capacity share must be in (0, 1], got ${capacityShare}`);
   const units = buildUnits(frag);
-  const workload = deriveWorkload(frag, updatesPerUser, opts.readsPerFriendship ?? 2);
+  const workload = deriveWorkload(frag, updatesPerUser, readsPerFriendship);
   const totalRows = units.reduce((a, u) => a + u.rows, 0);
-  const capacity = emptyBySite(() => Math.ceil(totalRows * (opts.capacityShare ?? 0.7)));
+  const capacity = emptyBySite(() => Math.ceil(totalRows * capacityShare));
   for (const s of SITES) s.capacityRows = capacity[s.id];
   const used = emptyBySite(() => 0);
 

@@ -18,6 +18,7 @@ import * as fs from "fs";
 import * as http from "http";
 import * as path from "path";
 import { REGION_LATENCY_MS, siteLatency } from "../allocation";
+import { FragmentUnavailableError } from "../catalog";
 import { Cluster } from "../cluster";
 import { compareStrategies, pickDemoUser } from "../compare";
 import { Coordinator, QueryResult } from "../coordinator";
@@ -233,6 +234,7 @@ export class Monitor {
     let seeds: UserId[];
     if (body.user !== undefined && body.user !== "") {
       const id = Number(body.user);
+      if (!Number.isInteger(id)) throw new BadRequest(`user must be an integer id, got ${JSON.stringify(body.user)}`);
       try {
         regionOf(id);
       } catch (e) {
@@ -364,7 +366,8 @@ export class Monitor {
       }
       send(404, { error: `no route ${req.method} ${url.pathname}` });
     } catch (e) {
-      send(e instanceof BadRequest ? 400 : 500, { error: (e as Error).message });
+      // 400 = bad input, 503 = the data needed is on sites that are down, 500 = anything else
+      send(e instanceof BadRequest ? 400 : e instanceof FragmentUnavailableError ? 503 : 500, { error: (e as Error).message });
     }
   }
 }

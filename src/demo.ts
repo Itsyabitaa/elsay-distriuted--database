@@ -39,18 +39,18 @@ export function parseArgs(argv: string[]): DemoArgs {
     const i = argv.indexOf(`--${name}`);
     return i >= 0 ? argv[i + 1] : undefined;
   };
-  const num = (name: string, def: number) => {
+  const num = (name: string, def: number, min = 0) => {
     const v = get(name);
     if (v === undefined) return def;
     const n = Number(v);
-    if (!Number.isFinite(n)) throw new Error(`--${name} must be a number`);
+    if (!Number.isInteger(n) || n < min) throw new Error(`--${name} must be an integer ≥ ${min}, got ${v}`);
     return n;
   };
   const objective = (get("objective") ?? "bytes") as Objective;
   if (objective !== "bytes" && objective !== "time") throw new Error("--objective must be bytes or time");
   const user = get("user");
   return {
-    users: num("users", 20000),
+    users: num("users", 20000, 50),
     user: user === undefined ? undefined : Number(user),
     batch: num("batch", 40),
     objective,
@@ -58,7 +58,7 @@ export function parseArgs(argv: string[]): DemoArgs {
     seed: num("seed", 42),
     spawn: argv.includes("--spawn"),
     delay: !argv.includes("--no-delay"),
-    basePort: num("port", 7101),
+    basePort: num("port", 7101, 1),
   };
 }
 
@@ -87,7 +87,8 @@ async function main(): Promise<void> {
 
     const co = new Coordinator(cluster.catalog, () => cluster.queryClient());
     const seed = a.user ?? pickDemoUser(cluster.ds);
-    regionOf(seed);
+    regionOf(seed); // throws on a malformed id
+    if (!cluster.ds.users.some((u) => u.id === seed)) throw new Error(`user ${seed} does not exist (try --user ${pickDemoUser(cluster.ds)})`);
 
     console.log(heading(`Chapter 4 — Localization of friends-of-friends for user ${seed}`));
     const r = await co.query([seed], { objective: a.objective });

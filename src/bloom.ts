@@ -22,9 +22,14 @@ export interface BloomWire {
 }
 
 export class BloomFilter {
+  static readonly MAX_BITS = 1 << 30; // 128 MB filter
+  static readonly MAX_HASHES = 32;
   readonly bits: Uint8Array;
   constructor(readonly m: number, readonly k: number, bits?: Uint8Array) {
-    if (m < 8 || k < 1) throw new Error("bad bloom parameters");
+    // Limits protect a site from filters that would take forever to evaluate or exhaust memory.
+    if (!Number.isInteger(m) || !Number.isInteger(k) || m < 8 || m > BloomFilter.MAX_BITS || k < 1 || k > BloomFilter.MAX_HASHES) {
+      throw new Error(`bad bloom parameters (need integer 8 ≤ m ≤ ${BloomFilter.MAX_BITS}, 1 ≤ k ≤ ${BloomFilter.MAX_HASHES})`);
+    }
     this.bits = bits ?? new Uint8Array(Math.ceil(m / 8));
   }
 
